@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kelasi - Gestion Scolaire</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <nav id="navbar" class="navbar hidden">
+    <div class="navbar-brand">
+      <span class="navbar-logo">Kelasi</span>
+      <button class="burger" id="burger-btn">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+    <div class="navbar-menu" id="navbar-menu">
+      <div class="navbar-links" id="navbar-links"></div>
+      <div class="navbar-right">
+        <span class="navbar-user" id="navbar-user"></span>
+        <button class="btn btn-sm btn-outline" id="logout-btn">Déconnexion</button>
+      </div>
+    </div>
+  </nav>
+
+  <main id="app" class="app-container"></main>
+
+  <div id="modal-overlay" class="modal-overlay hidden">
+    <div class="modal" id="modal">
+      <div class="modal-header">
+        <h3 id="modal-title"></h3>
+        <button class="modal-close" id="modal-close">&times;</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>
