@@ -287,3 +287,128 @@ async function renderLogin(app) {
 // ================================================================
 //  DASHBOARDS
 // ================================================================
+async function renderDashboard(app) {
+  if (currentUser.role === 'admin') return renderAdminDashboard(app);
+  if (currentUser.role === 'teacher') return renderTeacherDashboard(app);
+  return renderStudentDashboard(app);
+}
+
+// â”€â”€â”€ ADMIN DASHBOARD â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+async function renderAdminDashboard(app) {
+  try {
+    const stats = await api('/admin/stats');
+    app.innerHTML = `
+    <div class="page-header"><h1>Tableau de bord â€” Admin</h1></div>
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-value">${stats.classes}</div><div class="stat-label">Classes</div></div>
+      <div class="stat-card"><div class="stat-value">${stats.subjects}</div><div class="stat-label">MatiÃ¨res</div></div>
+      <div class="stat-card green"><div class="stat-value">${stats.teachers}</div><div class="stat-label">Enseignants</div></div>
+      <div class="stat-card"><div class="stat-value">${stats.students}</div><div class="stat-label">Ã‰lÃ¨ves</div></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h2>AccÃ¨s rapide</h2></div>
+      <div class="quick-links">
+        <a href="#/classes" class="quick-link">ðŸ“š GÃ©rer les classes</a>
+        <a href="#/subjects" class="quick-link">ðŸ“– GÃ©rer les matiÃ¨res</a>
+        <a href="#/users" class="quick-link">ðŸ‘¥ GÃ©rer les utilisateurs</a>
+        <a href="#/assignments" class="quick-link">ðŸ”— Affectations</a>
+      </div>
+    </div>`;
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+// â”€â”€â”€ TEACHER DASHBOARD â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+async function renderTeacherDashboard(app) {
+  try {
+    const [classes, subjects] = await Promise.all([
+      api('/teacher/my-classes'),
+      api('/teacher/my-subjects'),
+    ]);
+    app.innerHTML = `
+    <div class="page-header"><h1>Tableau de bord â€” Enseignant</h1></div>
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-value">${classes.length}</div><div class="stat-label">Mes classes</div></div>
+      <div class="stat-card green"><div class="stat-value">${subjects.length}</div><div class="stat-label">Mes matiÃ¨res</div></div>
+    </div>
+    <div class="card" style="margin-bottom:1rem">
+      <div class="card-header"><h2>Mes classes</h2></div>
+      ${classes.length ? `<div class="table-wrapper"><table>
+        <thead><tr><th>Classe</th><th>Niveau</th><th>AnnÃ©e</th></tr></thead>
+        <tbody>${classes.map(c => `<tr><td>${esc(c.name)}</td><td>${esc(c.level)}</td><td>${esc(c.school_year)}</td></tr>`).join('')}</tbody>
+      </table></div>` : '<div class="empty-state"><p>Aucune classe assignÃ©e</p></div>'}
+    </div>
+    <div class="card">
+      <div class="card-header"><h2>AccÃ¨s rapide</h2></div>
+      <div class="quick-links">
+        <a href="#/grades/entry" class="quick-link">ðŸ“ Saisir des notes</a>
+        <a href="#/absences/entry" class="quick-link">ðŸ“‹ Saisir des absences</a>
+        <a href="#/my-classes" class="quick-link">ðŸ‘¨â€ðŸ« Mes classes & Ã©lÃ¨ves</a>
+      </div>
+    </div>`;
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+// â”€â”€â”€ STUDENT DASHBOARD â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+async function renderStudentDashboard(app) {
+  try {
+    const [averages, absences] = await Promise.all([
+      api('/student/averages'),
+      api('/student/absences'),
+    ]);
+    const gen = averages.general_average != null ? averages.general_average.toFixed(2) : 'â€”';
+    const totalAbs = absences.counts ? absences.counts.total : 0;
+    const subjects = averages.subjects || [];
+
+    app.innerHTML = `
+    <div class="page-header"><h1>Tableau de bord â€” Ã‰lÃ¨ve</h1></div>
+    <div class="stats-grid">
+      <div class="stat-card green"><div class="stat-value">${gen}</div><div class="stat-label">Moyenne gÃ©nÃ©rale</div></div>
+      <div class="stat-card"><div class="stat-value">${subjects.length}</div><div class="stat-label">MatiÃ¨res</div></div>
+      <div class="stat-card ${totalAbs > 5 ? 'red' : 'orange'}"><div class="stat-value">${totalAbs}</div><div class="stat-label">Absences</div></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h2>Moyennes par matiÃ¨re</h2></div>
+      <div class="chart-container"><canvas id="avg-chart"></canvas></div>
+    </div>
+    <div class="card" style="margin-top:1rem">
+      <div class="card-header"><h2>AccÃ¨s rapide</h2></div>
+      <div class="quick-links">
+        <a href="#/grades" class="quick-link">ðŸ“Š Voir mes notes</a>
+        <a href="#/absences" class="quick-link">ðŸ“‹ Voir mes absences</a>
+        <a href="#/averages" class="quick-link">ðŸ“ˆ Voir mes moyennes</a>
+      </div>
+    </div>`;
+
+    renderAvgChart(subjects);
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+function renderAvgChart(subjects) {
+  if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+  const canvas = document.getElementById('avg-chart');
+  if (!canvas || !subjects.length) return;
+  chartInstance = new Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels: subjects.map(s => s.subject_name),
+      datasets: [{
+        label: 'Moyenne',
+        data: subjects.map(s => s.average),
+        backgroundColor: subjects.map(s => s.average >= 10 ? '#10b981' : '#ef4444'),
+        borderRadius: 4,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        y: { beginAtZero: true, max: 20, title: { display: true, text: 'Note /20' } }
+      },
+      plugins: { legend: { display: false } }
+    }
+  });
+}
+
+// ================================================================
+//  ADMIN â€” CLASSES
+// ================================================================
