@@ -191,3 +191,99 @@ function updateNavbar() {
 // ================================================================
 //  LOGIN / REGISTER
 // ================================================================
+async function renderLogin(app) {
+  app.innerHTML = `
+  <div class="login-container">
+    <div class="login-card">
+      <h1>Kelasi</h1>
+      <p class="subtitle">Plateforme de gestion scolaire</p>
+      <div class="tabs">
+        <button class="tab active" data-tab="login">Connexion</button>
+        <button class="tab" data-tab="register">Inscription</button>
+      </div>
+      <div id="tab-login">
+        <form id="login-form">
+          <div class="form-group">
+            <label>Email</label>
+            <input type="email" class="form-control" name="email" required>
+          </div>
+          <div class="form-group">
+            <label>Mot de passe</label>
+            <input type="password" class="form-control" name="password" required>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Se connecter</button>
+        </form>
+      </div>
+      <div id="tab-register" style="display:none">
+        <form id="register-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label>PrÃ©nom</label>
+              <input type="text" class="form-control" name="first_name" required>
+            </div>
+            <div class="form-group">
+              <label>Nom</label>
+              <input type="text" class="form-control" name="last_name" required>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Email</label>
+            <input type="email" class="form-control" name="email" required>
+          </div>
+          <div class="form-group">
+            <label>Mot de passe</label>
+            <input type="password" class="form-control" name="password" required minlength="6">
+          </div>
+          <div class="form-group">
+            <label>RÃ´le</label>
+            <select class="form-control" name="role">
+              <option value="student">Ã‰lÃ¨ve</option>
+              <option value="teacher">Enseignant</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">S'inscrire</button>
+        </form>
+      </div>
+    </div>
+  </div>`;
+
+  // tab switching
+  app.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+    app.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    const tab = t.dataset.tab;
+    document.getElementById('tab-login').style.display = tab === 'login' ? '' : 'none';
+    document.getElementById('tab-register').style.display = tab === 'register' ? '' : 'none';
+  }));
+
+  // login
+  document.getElementById('login-form').onsubmit = async e => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    try {
+      await api('/auth/login', { method: 'POST', body: { email: fd.get('email'), password: fd.get('password') } });
+      navigate('#/dashboard');
+    } catch (err) { toast(err.message, 'error'); }
+  };
+
+  // register
+  document.getElementById('register-form').onsubmit = async e => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    try {
+      await api('/auth/register', { method: 'POST', body: {
+        first_name: fd.get('first_name'),
+        last_name: fd.get('last_name'),
+        email: fd.get('email'),
+        password: fd.get('password'),
+        role: fd.get('role'),
+      } });
+      toast('Compte crÃ©Ã© !', 'success');
+      navigate('#/dashboard');
+    } catch (err) { toast(err.message, 'error'); }
+  };
+}
+
+// ================================================================
+//  DASHBOARDS
+// ================================================================
