@@ -762,3 +762,203 @@ async function renderAssignments(app) {
 //  TEACHER â€” GRADE ENTRY
 // ================================================================
 async function renderGradesEntry(app) {
+  try {
+    const [classes, subjects] = await Promise.all([
+      api('/teacher/my-classes'),
+      api('/teacher/my-subjects'),
+    ]);
+
+    app.innerHTML = `
+    <div class="page-header"><h1>Saisie des notes</h1></div>
+    <div class="card">
+      <div class="filter-bar">
+        <select class="form-control" id="ge-class">
+          <option value="">Choisir une classe</option>
+          ${classes.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}
+        </select>
+        <select class="form-control" id="ge-subject">
+          <option value="">Choisir une matiÃ¨re</option>
+          ${subjects.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}
+        </select>
+        <input type="text" class="form-control" id="ge-eval" placeholder="Ã‰valuation (ex: DS1)" style="min-width:140px">
+        <input type="date" class="form-control" id="ge-date" value="${new Date().toISOString().split('T')[0]}" style="min-width:140px">
+      </div>
+      <div id="ge-students"></div>
+    </div>`;
+
+    const loadStudents = async () => {
+      const classId = document.getElementById('ge-class').value;
+      const cont = document.getElementById('ge-students');
+      if (!classId) { cont.innerHTML = ''; return; }
+      try {
+        const students = await api(`/teacher/students/${classId}`);
+        if (!students.length) { cont.innerHTML = '<div class="empty-state"><p>Aucun Ã©lÃ¨ve dans cette classe</p></div>'; return; }
+        cont.innerHTML = `
+        <div class="table-wrapper"><table>
+          <thead><tr><th>Ã‰lÃ¨ve</th><th>Note (/20)</th><th>Coefficient</th></tr></thead>
+          <tbody>${students.map(s => `<tr>
+            <td>${esc(s.first_name)} ${esc(s.last_name)}</td>
+            <td><input type="number" min="0" max="20" step="0.25" class="form-control grade-input" data-sid="${s.id}" placeholder="â€”"></td>
+            <td><input type="number" min="1" max="10" step="1" class="form-control grade-coef" value="1"></td>
+          </tr>`).join('')}</tbody>
+        </table></div>
+        <div style="margin-top:1rem;text-align:right">
+          <button class="btn btn-success" id="save-grades-btn">Enregistrer les notes</button>
+        </div>`;
+
+        document.getElementById('save-grades-btn').onclick = async () => {
+          const subjectId = document.getElementById('ge-subject').value;
+          const evaluation = document.getElementById('ge-eval').value;
+          const date = document.getElementById('ge-date').value;
+          if (!subjectId) { toast('Choisissez une matiÃ¨re', 'warning'); return; }
+
+          const rows = cont.querySelectorAll('tbody tr');
+          let count = 0;
+          for (const row of rows) {
+            const val = row.querySelector('.grade-input').value;
+            if (val === '') continue;
+            const studentId = row.querySelector('.grade-input').dataset.sid;
+            const coef = row.querySelector('.grade-coef').value || 1;
+            try {
+              await api('/teacher/grades', { method: 'POST', body: {
+                student_id: +studentId, subject_id: +subjectId, class_id: +classId,
+                value: +val, coefficient: +coef, evaluation, date
+              } });
+              count++;
+            } catch (err) { toast(`Erreur pour l'Ã©lÃ¨ve ${studentId}: ${err.message}`, 'error'); }
+          }
+          if (count) toast(`${count} note(s) enregistrÃ©e(s)`, 'success');
+        };
+      } catch (err) { toast(err.message, 'error'); }
+    };
+
+    document.getElementById('ge-class').onchange = loadStudents;
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+// ================================================================
+//  TEACHER â€” ABSENCE ENTRY
+// ================================================================
+async function renderAbsencesEntry(app) {
+  try {
+    const classes = await api('/teacher/my-classes');
+
+    app.innerHTML = `
+    <div class="page-header"><h1>Saisie des absences</h1></div>
+    <div class="card">
+      <div class="filter-bar">
+        <select class="form-control" id="ae-class">
+          <option value="">Choisir une classe</option>
+          ${classes.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}
+        </select>
+        <input type="date" class="form-control" id="ae-date" value="${new Date().toISOString().split('T')[0]}" style="min-width:140px">
+        <input type="number" min="1" max="10" class="form-control" id="ae-hours" value="1" placeholder="Heures" style="width:90px">
+        <input type="text" class="form-control" id="ae-subject" placeholder="MatiÃ¨re (optionnel)" style="min-width:140px">
+      </div>
+      <div id="ae-students"></div>
+    </div>`;
+
+    document.getElementById('ae-class').onchange = async () => {
+      const classId = document.getElementById('ae-class').value;
+      const cont = document.getElementById('ae-students');
+      if (!classId) { cont.innerHTML = ''; return; }
+      try {
+        const students = await api(`/teacher/students/${classId}`);
+        if (!students.length) { cont.innerHTML = '<div class="empty-state"><p>Aucun Ã©lÃ¨ve</p></div>'; return; }
+        cont.innerHTML = `
+        <div class="table-wrapper"><table>
+          <thead><tr><th><input type="checkbox" id="ae-all"></th><th>Ã‰lÃ¨ve</th><th>JustifiÃ©e</th></tr></thead>
+          <tbody>${students.map(s => `<tr>
+            <td><input type="checkbox" class="absence-check ae-student" data-sid="${s.id}"></td>
+            <td>${esc(s.first_name)} ${esc(s.last_name)}</td>
+            <td><input type="checkbox" class="absence-check ae-justified" data-sid="${s.id}"></td>
+          </tr>`).join('')}</tbody>
+        </table></div>
+        <div style="margin-top:1rem;text-align:right">
+          <button class="btn btn-warning" id="save-abs-btn">Enregistrer les absences</button>
+        </div>`;
+
+        document.getElementById('ae-all').onchange = e => {
+          cont.querySelectorAll('.ae-student').forEach(c => { c.checked = e.target.checked; });
+        };
+
+        document.getElementById('save-abs-btn').onclick = async () => {
+          const date = document.getElementById('ae-date').value;
+          const hours = +document.getElementById('ae-hours').value || 1;
+          const subject = document.getElementById('ae-subject').value;
+
+          const absences = [];
+          cont.querySelectorAll('.ae-student:checked').forEach(c => {
+            const sid = +c.dataset.sid;
+            const justified = cont.querySelector(`.ae-justified[data-sid="${sid}"]`)?.checked || false;
+            absences.push({ student_id: sid, class_id: +classId, date, hours, subject, justified });
+          });
+
+          if (!absences.length) { toast('Cochez au moins un Ã©lÃ¨ve', 'warning'); return; }
+
+          try {
+            await api('/teacher/absences/batch', { method: 'POST', body: { absences } });
+            toast(`${absences.length} absence(s) enregistrÃ©e(s)`, 'success');
+            // reset checkboxes
+            cont.querySelectorAll('.ae-student, .ae-justified').forEach(c => { c.checked = false; });
+            document.getElementById('ae-all').checked = false;
+          } catch (err) { toast(err.message, 'error'); }
+        };
+      } catch (err) { toast(err.message, 'error'); }
+    };
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+// ================================================================
+//  TEACHER â€” MY CLASSES
+// ================================================================
+async function renderMyClasses(app) {
+  try {
+    const classes = await api('/teacher/my-classes');
+    app.innerHTML = `
+    <div class="page-header"><h1>Mes classes & Ã©lÃ¨ves</h1></div>
+    ${!classes.length ? '<div class="empty-state"><p>Aucune classe assignÃ©e</p></div>' :
+      classes.map(c => `
+      <div class="card" style="margin-bottom:1rem">
+        <div class="card-header">
+          <h2>${esc(c.name)} <span class="badge badge-gray">${esc(c.level)}</span></h2>
+          <button class="btn btn-sm btn-primary load-students" data-id="${c.id}">Voir les Ã©lÃ¨ves</button>
+        </div>
+        <div id="students-${c.id}"></div>
+      </div>`).join('')}`;
+
+    app.querySelectorAll('.load-students').forEach(b => b.onclick = async () => {
+      const cid = b.dataset.id;
+      const cont = document.getElementById(`students-${cid}`);
+      try {
+        const students = await api(`/teacher/students/${cid}`);
+        if (!students.length) { cont.innerHTML = '<div class="empty-state"><p>Aucun Ã©lÃ¨ve</p></div>'; return; }
+        cont.innerHTML = `<div class="table-wrapper"><table>
+          <thead><tr><th>Nom</th><th>PrÃ©nom</th><th>Email</th><th>Actions</th></tr></thead>
+          <tbody>${students.map(s => `<tr>
+            <td>${esc(s.last_name)}</td><td>${esc(s.first_name)}</td><td>${esc(s.email)}</td>
+            <td><button class="btn btn-sm btn-outline view-avg" data-sid="${s.id}" data-sname="${esc(s.first_name)} ${esc(s.last_name)}">Moyennes</button></td>
+          </tr>`).join('')}</tbody>
+        </table></div>`;
+        cont.querySelectorAll('.view-avg').forEach(ab => ab.onclick = async () => {
+          try {
+            const avg = await api(`/teacher/averages/${ab.dataset.sid}`);
+            const subjs = avg.subjects || [];
+            openModal(`Moyennes â€” ${ab.dataset.sname}`, `
+              ${subjs.length ? `<table style="width:100%">
+                <thead><tr><th>MatiÃ¨re</th><th>Moyenne</th></tr></thead>
+                <tbody>${subjs.map(s => `<tr><td>${esc(s.subject_name)}</td><td><strong>${s.average.toFixed(2)}</strong>/20</td></tr>`).join('')}</tbody>
+              </table>
+              <p style="margin-top:1rem;font-weight:600">Moyenne gÃ©nÃ©rale : ${avg.general_average != null ? avg.general_average.toFixed(2) : 'â€”'}/20</p>` :
+              '<p>Aucune note</p>'}`);
+          } catch (err) { toast(err.message, 'error'); }
+        });
+      } catch (err) { toast(err.message, 'error'); }
+    });
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+// ================================================================
+//  STUDENT â€” GRADES
+// ================================================================
+async function renderStudentGrades(app) {
