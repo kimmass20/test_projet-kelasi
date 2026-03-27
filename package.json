@@ -1,0 +1,23 @@
+{
+  "name": "kelasi",
+  "version": "2.0.0",
+  "description": "Kelasi — Plateforme de gestion scolaire",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "dev": "node --watch app.js",
+    "init-db": "node scripts/init-db.js",
+    "explore-db": "node scripts/explore-db.js"
+  },
+  "keywords": ["education", "school", "management"],
+  "author": "Kelasi",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "better-sqlite3": "^12.8.0",
+    "dotenv": "^17.3.1",
+    "express": "^5.2.1",
+    "express-session": "^1.19.0"
+  }
+}
