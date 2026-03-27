@@ -412,3 +412,226 @@ function renderAvgChart(subjects) {
 // ================================================================
 //  ADMIN â€” CLASSES
 // ================================================================
+async function renderClasses(app) {
+  try {
+    const classes = await api('/admin/classes');
+    app.innerHTML = `
+    <div class="page-header">
+      <h1>Gestion des classes</h1>
+      <button class="btn btn-primary" id="add-class-btn">+ Ajouter une classe</button>
+    </div>
+    <div class="card">
+      ${classes.length ? `<div class="table-wrapper"><table>
+        <thead><tr><th>Nom</th><th>Niveau</th><th>AnnÃ©e scolaire</th><th>Ã‰lÃ¨ves</th><th>MatiÃ¨res</th><th>Actions</th></tr></thead>
+        <tbody>${classes.map(c => `<tr>
+          <td><strong>${esc(c.name)}</strong></td>
+          <td>${esc(c.level)}</td>
+          <td>${esc(c.school_year)}</td>
+          <td><span class="badge badge-blue">${c.student_count || 0}</span></td>
+          <td>${(c.subjects || []).map(s => `<span class="badge badge-gray">${esc(s)}</span> `).join('')}</td>
+          <td>
+            <button class="btn btn-sm btn-outline edit-class" data-id="${c.id}">Modifier</button>
+            <button class="btn btn-sm btn-danger del-class" data-id="${c.id}">Supprimer</button>
+          </td>
+        </tr>`).join('')}</tbody>
+      </table></div>` : '<div class="empty-state"><p>Aucune classe</p></div>'}
+    </div>`;
+
+    document.getElementById('add-class-btn').onclick = () => classModal();
+    app.querySelectorAll('.edit-class').forEach(b => b.onclick = () => {
+      const c = classes.find(x => x.id == b.dataset.id);
+      if (c) classModal(c);
+    });
+    app.querySelectorAll('.del-class').forEach(b => b.onclick = async () => {
+      if (!confirm('Supprimer cette classe ?')) return;
+      try { await api(`/admin/classes/${b.dataset.id}`, { method: 'DELETE' }); toast('Classe supprimÃ©e', 'success'); router(); }
+      catch (err) { toast(err.message, 'error'); }
+    });
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+function classModal(existing) {
+  const isEdit = !!existing;
+  openModal(isEdit ? 'Modifier la classe' : 'Nouvelle classe', `
+    <form id="class-form">
+      <div class="form-group"><label>Nom</label><input class="form-control" name="name" required value="${esc(existing?.name || '')}"></div>
+      <div class="form-group"><label>Niveau</label><input class="form-control" name="level" required value="${esc(existing?.level || '')}"></div>
+      <div class="form-group"><label>AnnÃ©e scolaire</label><input class="form-control" name="school_year" required value="${esc(existing?.school_year || new Date().getFullYear() + '-' + (new Date().getFullYear()+1))}"></div>
+      <div class="modal-footer"><button type="button" class="btn btn-outline" onclick="closeModal()">Annuler</button><button type="submit" class="btn btn-primary">${isEdit ? 'Modifier' : 'CrÃ©er'}</button></div>
+    </form>`);
+  document.getElementById('class-form').onsubmit = async e => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const body = { name: fd.get('name'), level: fd.get('level'), school_year: fd.get('school_year') };
+    try {
+      if (isEdit) await api(`/admin/classes/${existing.id}`, { method: 'PUT', body });
+      else await api('/admin/classes', { method: 'POST', body });
+      closeModal(); toast(isEdit ? 'Classe modifiÃ©e' : 'Classe crÃ©Ã©e', 'success'); router();
+    } catch (err) { toast(err.message, 'error'); }
+  };
+}
+
+// ================================================================
+//  ADMIN â€” SUBJECTS
+// ================================================================
+async function renderSubjects(app) {
+  try {
+    const subjects = await api('/admin/subjects');
+    app.innerHTML = `
+    <div class="page-header">
+      <h1>Gestion des matiÃ¨res</h1>
+      <button class="btn btn-primary" id="add-subject-btn">+ Ajouter une matiÃ¨re</button>
+    </div>
+    <div class="card">
+      ${subjects.length ? `<div class="table-wrapper"><table>
+        <thead><tr><th>Nom</th><th>Coefficient</th><th>Enseignants</th><th>Actions</th></tr></thead>
+        <tbody>${subjects.map(s => `<tr>
+          <td><strong>${esc(s.name)}</strong></td>
+          <td><span class="badge badge-blue">${s.coefficient}</span></td>
+          <td>${(s.teachers || []).map(t => `<span class="badge badge-green">${esc(t)}</span> `).join('')}</td>
+          <td>
+            <button class="btn btn-sm btn-outline edit-subject" data-id="${s.id}">Modifier</button>
+            <button class="btn btn-sm btn-danger del-subject" data-id="${s.id}">Supprimer</button>
+          </td>
+        </tr>`).join('')}</tbody>
+      </table></div>` : '<div class="empty-state"><p>Aucune matiÃ¨re</p></div>'}
+    </div>`;
+
+    document.getElementById('add-subject-btn').onclick = () => subjectModal();
+    app.querySelectorAll('.edit-subject').forEach(b => b.onclick = () => {
+      const s = subjects.find(x => x.id == b.dataset.id);
+      if (s) subjectModal(s);
+    });
+    app.querySelectorAll('.del-subject').forEach(b => b.onclick = async () => {
+      if (!confirm('Supprimer cette matiÃ¨re ?')) return;
+      try { await api(`/admin/subjects/${b.dataset.id}`, { method: 'DELETE' }); toast('MatiÃ¨re supprimÃ©e', 'success'); router(); }
+      catch (err) { toast(err.message, 'error'); }
+    });
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+function subjectModal(existing) {
+  const isEdit = !!existing;
+  openModal(isEdit ? 'Modifier la matiÃ¨re' : 'Nouvelle matiÃ¨re', `
+    <form id="subject-form">
+      <div class="form-group"><label>Nom</label><input class="form-control" name="name" required value="${esc(existing?.name || '')}"></div>
+      <div class="form-group"><label>Coefficient</label><input type="number" min="1" max="10" step="1" class="form-control" name="coefficient" required value="${existing?.coefficient ?? 1}"></div>
+      <div class="modal-footer"><button type="button" class="btn btn-outline" onclick="closeModal()">Annuler</button><button type="submit" class="btn btn-primary">${isEdit ? 'Modifier' : 'CrÃ©er'}</button></div>
+    </form>`);
+  document.getElementById('subject-form').onsubmit = async e => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const body = { name: fd.get('name'), coefficient: parseInt(fd.get('coefficient')) };
+    try {
+      if (isEdit) await api(`/admin/subjects/${existing.id}`, { method: 'PUT', body });
+      else await api('/admin/subjects', { method: 'POST', body });
+      closeModal(); toast(isEdit ? 'MatiÃ¨re modifiÃ©e' : 'MatiÃ¨re crÃ©Ã©e', 'success'); router();
+    } catch (err) { toast(err.message, 'error'); }
+  };
+}
+
+// ================================================================
+//  ADMIN â€” USERS
+// ================================================================
+async function renderUsers(app) {
+  try {
+    const users = await api('/admin/users');
+    let filter = 'all';
+
+    function renderTable() {
+      const filtered = filter === 'all' ? users : users.filter(u => u.role === filter);
+      const tbody = document.getElementById('users-tbody');
+      if (!tbody) return;
+      tbody.innerHTML = filtered.map(u => `<tr>
+        <td><strong>${esc(u.first_name)} ${esc(u.last_name)}</strong></td>
+        <td>${esc(u.email)}</td>
+        <td><span class="badge badge-${u.role === 'admin' ? 'red' : u.role === 'teacher' ? 'green' : 'blue'}">${u.role}</span></td>
+        <td>${u.role === 'student' ? esc(u.class_name || 'â€”') : (u.subjects || []).map(s => `<span class="badge badge-gray">${esc(s)}</span> `).join('') || 'â€”'}</td>
+        <td>
+          <button class="btn btn-sm btn-outline edit-user" data-id="${u.id}">Modifier</button>
+          ${u.role !== 'admin' ? `<button class="btn btn-sm btn-danger del-user" data-id="${u.id}">Supprimer</button>` : ''}
+        </td>
+      </tr>`).join('');
+
+      // rebind
+      document.querySelectorAll('.edit-user').forEach(b => b.onclick = () => {
+        const user = users.find(x => x.id == b.dataset.id);
+        if (user) userModal(user);
+      });
+      document.querySelectorAll('.del-user').forEach(b => b.onclick = async () => {
+        if (!confirm('Supprimer cet utilisateur ?')) return;
+        try { await api(`/admin/users/${b.dataset.id}`, { method: 'DELETE' }); toast('Utilisateur supprimÃ©', 'success'); router(); }
+        catch (err) { toast(err.message, 'error'); }
+      });
+    }
+
+    app.innerHTML = `
+    <div class="page-header">
+      <h1>Gestion des utilisateurs</h1>
+      <button class="btn btn-primary" id="add-user-btn">+ Ajouter un utilisateur</button>
+    </div>
+    <div class="filter-bar">
+      <select class="form-control" id="user-filter">
+        <option value="all">Tous les rÃ´les</option>
+        <option value="admin">Administrateurs</option>
+        <option value="teacher">Enseignants</option>
+        <option value="student">Ã‰lÃ¨ves</option>
+      </select>
+    </div>
+    <div class="card">
+      <div class="table-wrapper"><table>
+        <thead><tr><th>Nom</th><th>Email</th><th>RÃ´le</th><th>DÃ©tails</th><th>Actions</th></tr></thead>
+        <tbody id="users-tbody"></tbody>
+      </table></div>
+    </div>`;
+
+    renderTable();
+    document.getElementById('user-filter').onchange = e => { filter = e.target.value; renderTable(); };
+    document.getElementById('add-user-btn').onclick = () => userModal();
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+function userModal(existing) {
+  const isEdit = !!existing;
+  openModal(isEdit ? 'Modifier l\'utilisateur' : 'Nouvel utilisateur', `
+    <form id="user-form">
+      <div class="form-row">
+        <div class="form-group"><label>PrÃ©nom</label><input class="form-control" name="first_name" required value="${esc(existing?.first_name || '')}"></div>
+        <div class="form-group"><label>Nom</label><input class="form-control" name="last_name" required value="${esc(existing?.last_name || '')}"></div>
+      </div>
+      <div class="form-group"><label>Email</label><input type="email" class="form-control" name="email" required value="${esc(existing?.email || '')}"></div>
+      <div class="form-group"><label>Mot de passe${isEdit ? ' (laisser vide pour ne pas changer)' : ''}</label><input type="password" class="form-control" name="password" ${isEdit ? '' : 'required'} minlength="6"></div>
+      <div class="form-group"><label>RÃ´le</label>
+        <select class="form-control" name="role">
+          <option value="student" ${existing?.role === 'student' ? 'selected' : ''}>Ã‰lÃ¨ve</option>
+          <option value="teacher" ${existing?.role === 'teacher' ? 'selected' : ''}>Enseignant</option>
+          <option value="admin" ${existing?.role === 'admin' ? 'selected' : ''}>Administrateur</option>
+        </select>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-outline" onclick="closeModal()">Annuler</button><button type="submit" class="btn btn-primary">${isEdit ? 'Modifier' : 'CrÃ©er'}</button></div>
+    </form>`);
+  document.getElementById('user-form').onsubmit = async e => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const body = {
+      first_name: fd.get('first_name'),
+      last_name: fd.get('last_name'),
+      email: fd.get('email'),
+      role: fd.get('role'),
+    };
+    const pwd = fd.get('password');
+    if (pwd) body.password = pwd;
+    try {
+      if (isEdit) await api(`/admin/users/${existing.id}`, { method: 'PUT', body });
+      else {
+        if (!pwd) { toast('Mot de passe requis', 'error'); return; }
+        await api('/admin/users', { method: 'POST', body });
+      }
+      closeModal(); toast(isEdit ? 'Utilisateur modifiÃ©' : 'Utilisateur crÃ©Ã©', 'success'); router();
+    } catch (err) { toast(err.message, 'error'); }
+  };
+}
+
+// ================================================================
+//  ADMIN â€” ASSIGNMENTS
+// ================================================================
