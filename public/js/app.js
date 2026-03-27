@@ -635,3 +635,130 @@ function userModal(existing) {
 // ================================================================
 //  ADMIN â€” ASSIGNMENTS
 // ================================================================
+async function renderAssignments(app) {
+  try {
+    const [assignments, classes, subjects, users] = await Promise.all([
+      api('/admin/assignments'),
+      api('/admin/classes'),
+      api('/admin/subjects'),
+      api('/admin/users'),
+    ]);
+    const teachers = users.filter(u => u.role === 'teacher');
+    const students = users.filter(u => u.role === 'student');
+
+    app.innerHTML = `
+    <div class="page-header"><h1>Affectations</h1></div>
+    <div class="assign-grid">
+      <div class="card">
+        <div class="card-header"><h2>Enseignant â†’ MatiÃ¨re</h2></div>
+        <form id="ts-form" style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:1rem">
+          <select class="form-control" name="teacher_id" required style="flex:1;min-width:120px">
+            <option value="">Enseignant...</option>
+            ${teachers.map(t => `<option value="${t.id}">${esc(t.first_name)} ${esc(t.last_name)}</option>`).join('')}
+          </select>
+          <select class="form-control" name="subject_id" required style="flex:1;min-width:120px">
+            <option value="">MatiÃ¨re...</option>
+            ${subjects.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}
+          </select>
+          <button type="submit" class="btn btn-primary btn-sm">Affecter</button>
+        </form>
+        <div class="table-wrapper"><table>
+          <thead><tr><th>Enseignant</th><th>MatiÃ¨re</th><th></th></tr></thead>
+          <tbody>${(assignments.teacher_subjects || []).map(a => `<tr>
+            <td>${esc(a.teacher_name)}</td><td>${esc(a.subject_name)}</td>
+            <td><button class="btn btn-sm btn-danger del-ts" data-tid="${a.teacher_id}" data-sid="${a.subject_id}">Ã—</button></td>
+          </tr>`).join('')}</tbody>
+        </table></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h2>MatiÃ¨re â†’ Classe</h2></div>
+        <form id="cs-form" style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:1rem">
+          <select class="form-control" name="class_id" required style="flex:1;min-width:120px">
+            <option value="">Classe...</option>
+            ${classes.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}
+          </select>
+          <select class="form-control" name="subject_id" required style="flex:1;min-width:120px">
+            <option value="">MatiÃ¨re...</option>
+            ${subjects.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}
+          </select>
+          <button type="submit" class="btn btn-primary btn-sm">Affecter</button>
+        </form>
+        <div class="table-wrapper"><table>
+          <thead><tr><th>Classe</th><th>MatiÃ¨re</th><th></th></tr></thead>
+          <tbody>${(assignments.class_subjects || []).map(a => `<tr>
+            <td>${esc(a.class_name)}</td><td>${esc(a.subject_name)}</td>
+            <td><button class="btn btn-sm btn-danger del-cs" data-cid="${a.class_id}" data-sid="${a.subject_id}">Ã—</button></td>
+          </tr>`).join('')}</tbody>
+        </table></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:1.5rem">
+      <div class="card-header"><h2>Ã‰lÃ¨ve â†’ Classe</h2></div>
+      <form id="sc-form" style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:1rem">
+        <select class="form-control" name="student_id" required style="flex:1;min-width:120px">
+          <option value="">Ã‰lÃ¨ve...</option>
+          ${students.map(s => `<option value="${s.id}">${esc(s.first_name)} ${esc(s.last_name)}</option>`).join('')}
+        </select>
+        <select class="form-control" name="class_id" required style="flex:1;min-width:120px">
+          <option value="">Classe...</option>
+          ${classes.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm">Affecter</button>
+      </form>
+      <div class="table-wrapper"><table>
+        <thead><tr><th>Ã‰lÃ¨ve</th><th>Classe</th><th></th></tr></thead>
+        <tbody>${(assignments.student_classes || []).map(a => `<tr>
+          <td>${esc(a.student_name)}</td><td>${esc(a.class_name)}</td>
+          <td><button class="btn btn-sm btn-danger del-sc" data-stid="${a.student_id}" data-cid="${a.class_id}">Ã—</button></td>
+        </tr>`).join('')}</tbody>
+      </table></div>
+    </div>`;
+
+    // Teacher-Subject
+    document.getElementById('ts-form').onsubmit = async e => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        await api('/admin/assign/teacher-subject', { method: 'POST', body: { teacher_id: +fd.get('teacher_id'), subject_id: +fd.get('subject_id') } });
+        toast('Affectation crÃ©Ã©e', 'success'); router();
+      } catch (err) { toast(err.message, 'error'); }
+    };
+    app.querySelectorAll('.del-ts').forEach(b => b.onclick = async () => {
+      try { await api('/admin/assign/teacher-subject', { method: 'DELETE', body: { teacher_id: +b.dataset.tid, subject_id: +b.dataset.sid } }); toast('SupprimÃ©', 'success'); router(); }
+      catch (err) { toast(err.message, 'error'); }
+    });
+
+    // Class-Subject
+    document.getElementById('cs-form').onsubmit = async e => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        await api('/admin/assign/class-subject', { method: 'POST', body: { class_id: +fd.get('class_id'), subject_id: +fd.get('subject_id') } });
+        toast('Affectation crÃ©Ã©e', 'success'); router();
+      } catch (err) { toast(err.message, 'error'); }
+    };
+    app.querySelectorAll('.del-cs').forEach(b => b.onclick = async () => {
+      try { await api('/admin/assign/class-subject', { method: 'DELETE', body: { class_id: +b.dataset.cid, subject_id: +b.dataset.sid } }); toast('SupprimÃ©', 'success'); router(); }
+      catch (err) { toast(err.message, 'error'); }
+    });
+
+    // Student-Class
+    document.getElementById('sc-form').onsubmit = async e => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        await api('/admin/assign/student-class', { method: 'POST', body: { student_id: +fd.get('student_id'), class_id: +fd.get('class_id') } });
+        toast('Affectation crÃ©Ã©e', 'success'); router();
+      } catch (err) { toast(err.message, 'error'); }
+    };
+    app.querySelectorAll('.del-sc').forEach(b => b.onclick = async () => {
+      try { await api('/admin/assign/student-class', { method: 'DELETE', body: { student_id: +b.dataset.stid, class_id: +b.dataset.cid } }); toast('SupprimÃ©', 'success'); router(); }
+      catch (err) { toast(err.message, 'error'); }
+    });
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+// ================================================================
+//  TEACHER â€” GRADE ENTRY
+// ================================================================
+async function renderGradesEntry(app) {
